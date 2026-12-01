@@ -33,9 +33,28 @@ fi
 dnf install -y python3-pip python3-libsemanage
 export THISAAPHOST=$(hostname -A)
 
+# Write out the secrets/variables injected via the environment (see main.yml's
+# `environment:` block) as plain literals, since a lookup('env', ...) inside
+# /tmp/setup.yml would be resolved by the ansible-playbook process at run time,
+# not by this shell - and that process does not reliably inherit these vars.
+tee /tmp/vars.yml << EOF
+---
+aws_access_key: "$AWS_ACCESS_KEY_ID"
+aws_secret_key: "$AWS_SECRET_ACCESS_KEY"
+aws_default_region: "$AWS_DEFAULT_REGION"
+quay_username: "$QUAY_USERNAME"
+quay_password: "$QUAY_PASSWORD"
+azure_subscription: "$AZURE_SUBSCRIPTION"
+azure_tenant: "$AZURE_TENANT"
+azure_client_id: "$AZURE_CLIENT_ID"
+azure_password: "$AZURE_PASSWORD"
+azure_resourcegroup: "$AZURE_RESOURCEGROUP"
+EOF
+chmod 600 /tmp/vars.yml
+
 # Create a playbook for the user to execute
 tee /tmp/setup.yml << EOF
-### Automation Controller setup 
+### Automation Controller setup
 ###
 ---
 - name: Setup Controller
@@ -44,17 +63,10 @@ tee /tmp/setup.yml << EOF
   collections:
     - ansible.controller
 
+  vars_files:
+    - /tmp/vars.yml
+
   vars:
-    aws_access_key: "{{ lookup('env', 'AWS_ACCESS_KEY_ID') | default('AWS_ACCESS_KEY_ID_NOT_FOUND', true) }}"
-    aws_secret_key: "{{ lookup('env', 'AWS_SECRET_ACCESS_KEY') | default('AWS_SECRET_ACCESS_KEY_NOT_FOUND', true) }}"
-    aws_default_region: "{{ lookup('env', 'AWS_DEFAULT_REGION') | default('AWS_DEFAULT_REGION_NOT_FOUND', true) }}"
-    quay_username: "{{ lookup('env', 'QUAY_USERNAME') | default('QUAY_USERNAME_NOT_FOUND', true) }}"
-    quay_password: "{{ lookup('env', 'QUAY_PASSWORD') | default('QUAY_PASSWORD_NOT_FOUND', true) }}"
-    azure_subscription: "{{ lookup('env', 'AZURE_SUBSCRIPTION') | default('AZURE_SUBSCRIPTION_NOT_FOUND', true) }}"
-    azure_tenant: "{{ lookup('env', 'AZURE_TENANT') | default('AZURE_TENANT_NOT_FOUND', true) }}"
-    azure_client_id: "{{ lookup('env', 'AZURE_CLIENT_ID') | default('AZURE_CLIENT_ID_NOT_FOUND', true) }}"
-    azure_password: "{{ lookup('env', 'AZURE_PASSWORD') | default('AZURE_PASSWORD_NOT_FOUND', true) }}"
-    azure_resourcegroup: "{{ lookup('env', 'AZURE_RESOURCEGROUP') | default('AZURE_RESOURCEGROUP_NOT_FOUND', true) }}"
     username: "admin"
     admin_password: "ansible123!"
     controller_host: "https://localhost"
